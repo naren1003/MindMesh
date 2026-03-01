@@ -66,12 +66,10 @@ export default function Fitness() {
           </h1>
           <p className="text-muted-foreground text-sm mt-1">Track your daily activity and build consistency.</p>
         </div>
-        {!todayLog && (
-          <Button onClick={() => setShowAdd(!showAdd)} size="sm" className="gap-1.5">
-            <Plus className="w-4 h-4" />
-            Log Today
-          </Button>
-        )}
+        <Button onClick={() => setShowAdd(!showAdd)} size="sm" className="gap-1.5 rounded-full gradient-primary">
+          <Plus className="w-4 h-4" />
+          Log Activity
+        </Button>
       </div>
 
       {/* Stats */}

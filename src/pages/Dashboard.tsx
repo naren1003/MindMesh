@@ -1,19 +1,31 @@
-import { BookHeart, Pill, Activity, TrendingUp, Sparkles } from 'lucide-react';
+import { BookHeart, Pill, Activity, TrendingUp, Sparkles, Database } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/contexts/AuthContext';
 import StatCard from '@/components/StatCard';
 import { getJournals, getFitnessLogs, getMedications, getMedLogs } from '@/lib/storage';
 import { getWeeklyInsights } from '@/lib/insights';
-import { format, subDays, isAfter, parseISO } from 'date-fns';
+import { format, subDays } from 'date-fns';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
+import { Button } from '@/components/ui/button';
+import { seedSampleData } from '@/lib/seed';
+import { useState } from 'react';
+import { toast } from 'sonner';
 
 export default function Dashboard() {
   const { userName } = useAuth();
+  const [dataVersion, setDataVersion] = useState(0); // Forcing re-render after seed
+
   const journals = getJournals();
   const fitness = getFitnessLogs();
   const meds = getMedications();
   const medLogs = getMedLogs();
   const insights = getWeeklyInsights();
+
+  const handleSeed = () => {
+    seedSampleData();
+    toast.success("Sample data seeded! Refreshing dashboard...");
+    setDataVersion(v => v + 1);
+  };
 
   const today = format(new Date(), 'yyyy-MM-dd');
   const todayJournals = journals.filter(j => j.createdAt.startsWith(today));
@@ -26,8 +38,8 @@ export default function Dashboard() {
     for (let i = 0; i < 30; i++) {
       const day = format(subDays(new Date(), i), 'yyyy-MM-dd');
       const hasEntry = journals.some(j => j.createdAt.startsWith(day)) ||
-                       fitness.some(f => f.logDate === day) ||
-                       medLogs.some(l => l.takenDate === day);
+        fitness.some(f => f.logDate === day) ||
+        medLogs.some(l => l.takenDate === day);
       if (hasEntry) streak++;
       else break;
     }
@@ -45,22 +57,44 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="space-y-6 pb-4">
+    <div className="space-y-6 pb-4" key={dataVersion}>
       {/* Hero */}
       <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="rounded-2xl gradient-hero p-6 md:p-8 card-shadow"
+        className="rounded-2xl gradient-hero p-6 md:p-8 card-shadow relative overflow-hidden"
       >
-        <div className="flex items-center gap-3 mb-2">
-          <Sparkles className="w-6 h-6 text-primary" />
-          <h1 className="text-2xl md:text-3xl font-display font-bold text-foreground">
-            Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}{userName ? `, ${userName}` : ''}
-          </h1>
+        <div className="relative z-10">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-3">
+              <Sparkles className="w-6 h-6 text-primary" />
+              <h1 className="text-2xl md:text-3xl font-display font-bold text-foreground">
+                Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}{userName ? `, ${userName}` : ''}
+              </h1>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleSeed}
+              className="bg-background/20 backdrop-blur-md border-primary/20 hover:bg-primary/10 text-xs gap-2 rounded-full hidden md:flex"
+            >
+              <Database className="w-3.5 h-3.5" />
+              Seed Sample Data
+            </Button>
+          </div>
+          <p className="text-muted-foreground max-w-lg">
+            {insights.summary || 'Start tracking your habits to unlock personalized behavioral insights.'}
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleSeed}
+            className="mt-4 bg-background/20 backdrop-blur-md border-primary/20 hover:bg-primary/10 text-xs gap-2 rounded-full md:hidden"
+          >
+            <Database className="w-3.5 h-3.5" />
+            Seed Sample Data
+          </Button>
         </div>
-        <p className="text-muted-foreground max-w-lg">
-          {insights.summary || 'Start tracking your habits to unlock personalized behavioral insights.'}
-        </p>
       </motion.div>
 
       {/* Stats */}

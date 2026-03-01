@@ -30,9 +30,13 @@ function pearsonCorrelation(x: number[], y: number[]): number {
 export function getWeeklyInsights(): WeeklyInsight {
   const now = new Date();
   const weekAgo = subDays(now, 7);
-  const journals = getJournals().filter(j => isAfter(parseISO(j.createdAt), weekAgo));
-  const fitness = getFitnessLogs().filter(f => isAfter(parseISO(f.logDate), weekAgo));
-  const medLogs = getMedLogs().filter(l => isAfter(parseISO(l.takenDate), weekAgo));
+
+  // Use strings for comparison to avoid time-of-day edge cases in filtering
+  const weekAgoStr = format(weekAgo, 'yyyy-MM-dd');
+
+  const journals = getJournals().filter(j => j.createdAt.split('T')[0] >= weekAgoStr);
+  const fitness = getFitnessLogs().filter(f => f.logDate >= weekAgoStr);
+  const medLogs = getMedLogs().filter(l => l.takenDate >= weekAgoStr);
   const meds = getMedications();
 
   // Avg mood
@@ -54,13 +58,16 @@ export function getWeeklyInsights(): WeeklyInsight {
   // Fitness correlation
   const dailyMoods: number[] = [];
   const dailyFitness: number[] = [];
-  for (let i = 6; i >= 0; i--) {
+  for (let i = 14; i >= 0; i--) { // Use more days for better correlation signal if available
     const day = format(subDays(now, i), 'yyyy-MM-dd');
-    const dj = journals.filter(j => j.createdAt.startsWith(day));
-    const df = fitness.filter(f => f.logDate === day);
+    const dj = getJournals().filter(j => j.createdAt.startsWith(day));
+    const df = getFitnessLogs().filter(f => f.logDate === day);
+
     if (dj.length > 0) {
-      dailyMoods.push(dj.reduce((s, j) => s + j.sentimentScore, 0) / dj.length);
-      dailyFitness.push(df.length > 0 ? df[0].minutesExercised : 0);
+      const avgDayMood = dj.reduce((s, j) => s + j.sentimentScore, 0) / dj.length;
+      const dayMinutes = df.reduce((sum, log) => sum + log.minutesExercised, 0);
+      dailyMoods.push(avgDayMood);
+      dailyFitness.push(dayMinutes);
     }
   }
   const fitnessCorrelation = pearsonCorrelation(dailyMoods, dailyFitness);
@@ -68,13 +75,16 @@ export function getWeeklyInsights(): WeeklyInsight {
   // Medication correlation
   const dailyMedAdherence: number[] = [];
   const dailyMoodsForMed: number[] = [];
-  for (let i = 6; i >= 0; i--) {
+  for (let i = 14; i >= 0; i--) {
     const day = format(subDays(now, i), 'yyyy-MM-dd');
-    const dj = journals.filter(j => j.createdAt.startsWith(day));
-    const dl = medLogs.filter(l => l.takenDate === day);
+    const dj = getJournals().filter(j => j.createdAt.startsWith(day));
+    const dl = getMedLogs().filter(l => l.takenDate === day);
+
     if (dj.length > 0 && meds.length > 0) {
-      dailyMoodsForMed.push(dj.reduce((s, j) => s + j.sentimentScore, 0) / dj.length);
-      dailyMedAdherence.push(dl.filter(l => l.taken).length / Math.max(meds.length, 1));
+      const avgDayMood = dj.reduce((s, j) => s + j.sentimentScore, 0) / dj.length;
+      const adherence = dl.filter(l => l.taken).length / Math.max(meds.length, 1);
+      dailyMoodsForMed.push(avgDayMood);
+      dailyMedAdherence.push(adherence);
     }
   }
   const medicationCorrelation = pearsonCorrelation(dailyMoodsForMed, dailyMedAdherence);
